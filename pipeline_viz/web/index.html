@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Signal Pipeline — GlobeNewsWire</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+  <header class="header">
+    <div class="header__brand">
+      <span class="header__title">Signal Pipeline</span>
+      <span class="header__divider">·</span>
+      <span class="header__sub">GlobeNewsWire</span>
+    </div>
+    <div class="header__right">
+      <span id="status-badge" class="badge badge--idle">IDLE</span>
+      <button id="theme-toggle" class="theme-toggle" title="Toggle theme">
+        <span id="theme-icon">☀</span>
+      </button>
+      <span id="clock" class="header__clock"></span>
+    </div>
+  </header>
+
+  <div class="layout">
+
+    <!-- TOP: Pipeline graph + URL preview -->
+    <section class="pipeline-section">
+      <div class="pipeline-section__inner">
+        <div id="pipeline-container" class="pipeline-container"></div>
+        <div id="url-preview" class="url-preview url-preview--hidden">
+          <span class="url-preview__label">SEARCH URL</span>
+          <code id="url-value" class="url-preview__code"></code>
+          <a id="url-open-btn" class="url-preview__open" href="#" target="_blank" rel="noopener" title="Open in new tab">↗</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- BOTTOM: Config + Feed -->
+    <div class="bottom-row">
+
+      <!-- Config panel -->
+      <aside class="config-panel" id="config-panel">
+        <!-- Mobile toggle -->
+        <button class="config-mobile-toggle" id="config-mobile-toggle" aria-expanded="false">
+          <span>⚙ Configure</span>
+          <span class="config-mobile-toggle__arrow" id="config-toggle-arrow">▾</span>
+        </button>
+
+        <!-- Fields (collapsible on mobile) -->
+        <div class="config-fields" id="config-fields">
+          <h2 class="panel-title">Configure</h2>
+
+          <div class="field">
+            <label class="field__label">RUN MODE</label>
+            <div class="segment" id="run-mode-segment">
+              <button class="segment__btn segment__btn--active" data-value="backtest">Backtest</button>
+              <button class="segment__btn" data-value="live">Live</button>
+            </div>
+          </div>
+
+          <div class="field" id="date-range-field">
+            <label class="field__label">DATE RANGE</label>
+            <div class="date-row">
+              <input type="date" id="date-start" class="input">
+              <span class="date-sep">→</span>
+              <input type="date" id="date-end" class="input">
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field__label">EXCHANGES</label>
+            <div class="chips-wrapper">
+              <input type="text" class="chip-search" placeholder="filter…" data-target="exchanges-chips">
+              <div class="chips" id="exchanges-chips"></div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field__label">SUBJECTS</label>
+            <div class="chips-wrapper">
+              <input type="text" class="chip-search" placeholder="filter…" data-target="subjects-chips">
+              <div class="chips" id="subjects-chips"></div>
+            </div>
+          </div>
+
+          <!-- Advanced filters — always visible now -->
+          <div class="section-divider">
+            <span class="section-divider__label">MORE FILTERS</span>
+          </div>
+
+          <div class="field">
+            <label class="field__label">INDUSTRIES</label>
+            <div class="chips-wrapper">
+              <input type="text" class="chip-search" placeholder="filter…" data-target="industries-chips">
+              <div class="chips" id="industries-chips"></div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field__label">TAGS</label>
+            <div class="chips-wrapper">
+              <input type="text" class="chip-search" placeholder="filter…" data-target="tags-chips">
+              <div class="chips" id="tags-chips"></div>
+            </div>
+          </div>
+
+          <div class="field">
+            <label class="field__label">LLM PROVIDER</label>
+            <span id="llm-provider-display" class="field__readonly"></span>
+          </div>
+        </div><!-- /.config-fields -->
+
+        <!-- Always-visible bottom bar: stats + execute -->
+        <div class="config-footer">
+          <div class="stats-grid">
+            <div class="stat">
+              <div class="stat__value" id="stat-articles">0</div>
+              <div class="stat__label">ARTICLES</div>
+            </div>
+            <div class="stat">
+              <div class="stat__value" id="stat-fetched">0</div>
+              <div class="stat__label">FETCHED</div>
+            </div>
+            <div class="stat">
+              <div class="stat__value" id="stat-signals">0</div>
+              <div class="stat__label">SIGNALS</div>
+            </div>
+          </div>
+          <button id="execute-btn" class="btn-primary">Execute Pipeline</button>
+        </div>
+      </aside>
+
+      <!-- Activity feed -->
+      <section class="feed-section">
+        <div class="feed-header">
+          <h2 class="panel-title">Activity Feed</h2>
+          <div class="feed-header__right">
+            <span id="feed-count" class="feed-count">0 items</span>
+            <a id="export-link" class="btn-export" href="#" target="_blank" rel="noopener" hidden>View Export ↗</a>
+          </div>
+        </div>
+
+        <!-- Filter bar -->
+        <div class="feed-filters" id="feed-filters">
+          <input type="text" id="filter-search"     class="filter-input filter-input--search"  placeholder="Search titles…">
+          <input type="text" id="filter-ticker"     class="filter-input filter-input--ticker"  placeholder="TICKER">
+          <select id="filter-signal" class="filter-select">
+            <option value="">All signals</option>
+            <option value="speculative_bullish">Spec. Bullish</option>
+            <option value="bullish">Bullish</option>
+            <option value="mildly_bullish">Mild Bullish</option>
+            <option value="neutral">Neutral</option>
+            <option value="mildly_bearish">Mild Bearish</option>
+            <option value="bearish">Bearish</option>
+            <option value="speculative_bearish">Spec. Bearish</option>
+          </select>
+          <select id="filter-confidence" class="filter-select">
+            <option value="">All conf.</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+          <button id="filter-clear" class="filter-clear" title="Clear filters">✕ Clear</button>
+        </div>
+        <div id="feed-hint" class="feed-hint" hidden>Click any article card to view full details</div>
+        <div id="feed" class="feed"></div>
+      </section>
+
+    </div>
+  </div>
+
+  <!-- Article modal -->
+  <div id="modal-backdrop" class="modal-backdrop" hidden>
+    <div class="modal" id="article-modal" role="dialog" aria-modal="true">
+      <div class="modal__topbar">
+        <div class="modal__top-badges" id="modal-top-badges"></div>
+        <button class="modal__close" id="modal-close" aria-label="Close">✕</button>
+      </div>
+      <div class="modal__scroll">
+        <h2 class="modal__title" id="modal-title"></h2>
+        <div class="modal__meta" id="modal-meta"></div>
+        <div class="modal__sections" id="modal-sections"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
