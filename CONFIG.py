@@ -7,8 +7,7 @@ load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
 RUN_MODE = "backtest"   # "live" | "backtest"
 
 # ── LLM Provider ──────────────────────────────────────────────────────────────
-LLM_PROVIDER     = os.getenv("LLM_PROVIDER", "qgenie")
-QGENIE_MODEL     = os.getenv("QGENIE_MODEL", "")
+LLM_PROVIDER     = os.getenv("LLM_PROVIDER", "openrouter")
 OPENROUTER_MODEL = os.getenv("OPENROUTER_MODEL", "")
 
 # ── Signal Strategy ────────────────────────────────────────────────────────────

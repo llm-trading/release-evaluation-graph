@@ -113,7 +113,7 @@ release_evaluation_langgraph/
 │   ├── article_fetcher.py
 │   ├── article_cache.py                ← SQLite cache for article bodies
 │   ├── signal_cache.py                 ← SQLite cache for signal records
-│   ├── llm_client.py                   ← unified LLM abstraction (QGenie / OpenRouter)
+│   ├── llm_client.py                   ← unified LLM abstraction (OpenRouter)
 │   └── utils.py
 │
 ├── filter_mapping.json                 ← maps human labels to GlobeNewswire URL codes
@@ -127,7 +127,7 @@ release_evaluation_langgraph/
 ### Prerequisites
 
 - Python 3.11+
-- API key for [QGenie](https://qgenie.ai) or [OpenRouter](https://openrouter.ai)
+- API key for [OpenRouter](https://openrouter.ai)
 
 ### Installation
 
@@ -139,14 +139,13 @@ python -m venv venv
 source venv/bin/activate   # Windows: venv\Scripts\activate
 
 pip install langgraph langchain-core requests beautifulsoup4 yfinance python-dotenv openai
-pip install qgenie          # if using QGenie
 ```
 
 ### Configuration
 
 ```bash
 cp .env.example .env
-# Fill in QGENIE_API_KEY or OPENROUTER_API_KEY
+# Fill in OPENROUTER_API_KEY and OPENROUTER_MODEL
 ```
 
 Edit [CONFIG.py](CONFIG.py):
@@ -154,7 +153,7 @@ Edit [CONFIG.py](CONFIG.py):
 ```python
 RUN_MODE        = "backtest"                       # "live" | "backtest"
 DATE_RANGE      = ("2026-04-01", "2026-04-20")    # backtest only
-LLM_PROVIDER    = "qgenie"                         # "qgenie" | "openrouter"
+LLM_PROVIDER    = "openrouter"
 SIGNAL_STRATEGY = "default"
 ```
 

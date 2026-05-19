@@ -1,6 +1,6 @@
 """Step 1 — Extract structured facts from a press release article.
 
-LLM provider and model are controlled by CONFIG.LLM_PROVIDER (default: qgenie).
+LLM provider and model are controlled by CONFIG.LLM_PROVIDER (default: openrouter).
 Dates and timing flags are computed in Python; the LLM handles
 only the financial/event fields.
 """

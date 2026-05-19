@@ -1,16 +1,13 @@
 """Unified LLM client for the extractor and verdict steps.
 
 Reads CONFIG.LLM_PROVIDER to decide which backend to use.
-Both providers expose an OpenAI-compatible response shape
-(response.choices[0].message.content).
+Response shape: OpenAI-compatible (response.choices[0].message.content).
 
 Supported providers
 -------------------
-"qgenie"     (default) — QGenieClient
-"openrouter"           — OpenAI-compatible via OpenRouter
+"openrouter" — OpenAI-compatible via OpenRouter
 
 API keys from environment variables (never in config):
-    QGENIE_API_KEY
     OPENROUTER_API_KEY
 """
 
@@ -47,20 +44,6 @@ def chat(messages, max_tokens=1024) -> str:
     """Send messages to the configured LLM provider and return the text reply."""
     provider = CONFIG.LLM_PROVIDER.lower()
 
-    if provider == "qgenie":
-        from qgenie import QGenieClient
-        client = QGenieClient(api_key=os.environ["QGENIE_API_KEY"])
-
-        def _fn():
-            response = client.chat(
-                model=CONFIG.QGENIE_MODEL,
-                messages=messages,
-                max_tokens=max_tokens,
-            )
-            return response.choices[0].message.content
-
-        return _call_with_retry(_fn)
-
     if provider == "openrouter":
         from openai import OpenAI
         client = OpenAI(
@@ -81,5 +64,5 @@ def chat(messages, max_tokens=1024) -> str:
 
     raise ValueError(
         f"Unknown LLM_PROVIDER {CONFIG.LLM_PROVIDER!r} in CONFIG.py. "
-        "Use 'qgenie' or 'openrouter'."
+        "Use 'openrouter'."
     )

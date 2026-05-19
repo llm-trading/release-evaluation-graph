@@ -47,7 +47,7 @@ release_evaluation_langgraph/
 │   ├── article_fetcher.py
 │   ├── article_cache.py                  ← SQLite cache for article bodies
 │   ├── signal_cache.py                   ← SQLite cache for signal records
-│   ├── llm_client.py                     ← unified LLM client (QGenie / OpenRouter)
+│   ├── llm_client.py                     ← unified LLM client (OpenRouter)
 │   └── utils.py                          ← save_articles(), build_filename()
 │
 ├── filter_mapping.json                   ← maps human labels → GlobeNewswire URL codes
@@ -219,14 +219,13 @@ EXCHANGES       = ["NYSE", "Nasdaq"]
 LANGUAGES       = ["English"]
 SUBJECTS        = ["Financing Agreements"]
 INDUSTRIES      = None         # None = all
-LLM_PROVIDER    = "qgenie"     # "qgenie" | "openrouter"
+LLM_PROVIDER    = "openrouter"
 SIGNAL_STRATEGY = "default"    # must be registered in signal_strategies/__init__.py
 DB_PATH         = ...          # auto-set to GlobeNewsWire/db/articles_cache.db
 ```
 
 API keys go in `.env`, never in `CONFIG.py`:
 ```
-QGENIE_API_KEY=...
 OPENROUTER_API_KEY=...
 ```
 
@@ -291,7 +290,7 @@ Zero changes to `graph.py`, `nodes/`, `state.py`, or `utils/`.
 
 **Strategy-specific LLM logic lives inside the strategy folder.** `extractor.py`, `enricher.py`, `verdict.py` are part of the `default` strategy — not shared infrastructure. If a new strategy needs different extraction logic, it gets its own copies. `utils/` contains only infrastructure (HTTP, SQLite, LLM client abstraction).
 
-**`utils/llm_client.py` is the only LLM import point.** `extractor.py` and `verdict.py` import `from utils.llm_client import chat` only. Never import `openai` or `qgenie` directly in strategy code.
+**`utils/llm_client.py` is the only LLM import point.** `extractor.py` and `verdict.py` import `from utils.llm_client import chat` only. Never import `openai` directly in strategy code.
 
 **`merge_output_node` strips `article_title` and `article_link` from `extracted`** before writing to JSON (those fields are LLM-internal, not part of the public record schema). Do not add them back.
 

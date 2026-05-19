@@ -1,6 +1,6 @@
 """Step 3 — Generate a price-movement signal from extracted + enriched data.
 
-LLM provider and model are controlled by CONFIG.LLM_PROVIDER (default: qgenie).
+LLM provider and model are controlled by CONFIG.LLM_PROVIDER (default: openrouter).
 NEVER receives next-day price data — only pre-event facts.
 See STRATEGY.md for full signal logic documentation.
 """
