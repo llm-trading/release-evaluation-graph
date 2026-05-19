@@ -1,102 +1,93 @@
-# GlobeNewswire LLM Signal Pipeline — Learning Project
+# GlobeNewswire LLM Signal Pipeline
 
-> **Personal Learning Project**: This is an educational project created in my free time to learn about LLM orchestration, agentic pipelines, and financial data analysis. All data used is publicly available.
-
-## Project Overview
-
-This project is a hands-on learning exercise to understand:
-- **LangGraph** for building multi-step LLM agentic workflows
-- **LLM orchestration** — chaining extraction, enrichment, and reasoning steps
-- **Prompt engineering** for structured data extraction and signal generation
-- **Data pipeline design** with SQLite caching and JSON output
-- **Financial data analysis** using public market data
-
-**Disclaimer**: This is purely for educational purposes. Not financial advice. All data is from public sources.
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=flat-square&logo=python&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-Agentic_Pipeline-FF6B35?style=flat-square)
+![LangChain](https://img.shields.io/badge/LangChain-Core-1C3C3C?style=flat-square&logo=chainlink&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-Caching-003B57?style=flat-square&logo=sqlite&logoColor=white)
+![Yahoo Finance](https://img.shields.io/badge/yfinance-Market_Data-6001D2?style=flat-square)
+![OpenRouter](https://img.shields.io/badge/OpenRouter-LLM_Provider-000000?style=flat-square)
+![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
 
 ---
 
-## Learning Objectives
+## Problem Statement
 
-### What I'm Learning
+Public equity markets react to press releases — dilutive offerings, financing agreements, and partnership announcements all carry short-term price signals. However, manually reading and contextualizing hundreds of press releases per day is impractical. Existing solutions either require expensive data subscriptions or produce coarse classifications with no market context.
 
-1. **LLM Concepts & Frameworks**
-   - LangGraph `StateGraph` for defining multi-node agentic pipelines
-   - State management across graph nodes using `TypedDict`
-   - Conditional edges and early exits in directed graphs
-   - Subgraph composition (main pipeline + per-article strategy subgraph)
-   - LLM prompt design for structured JSON extraction
-   - Multi-step reasoning: extract → enrich → verdict
-
-2. **Python Programming**
-   - Abstract base classes and strategy pattern
-   - TypedDict for structured state definitions
-   - SQLite caching to avoid redundant LLM calls and HTTP fetches
-   - Environment variable management with `python-dotenv`
-   - Modular project layout for maintainability
-
-3. **Financial Data Analysis**
-   - Understanding press release events (equity offerings, partnerships, etc.)
-   - Fetching public market data with `yfinance`
-   - Computing financial ratios (dilution %, discount to close, deal % of market cap)
-   - Anchoring market data to a pre-event timestamp (T-1) to avoid look-ahead bias
-
-4. **Data Engineering**
-   - ETL pipeline design (scrape → parse → cache → enrich → classify → output)
-   - SQLite caching strategies (article bodies + signal records)
-   - JSON output design with nested structured fields
+**This pipeline solves that problem** by automatically scraping public press releases from GlobeNewswire, enriching each one with pre-event market data (price, volume, dilution, discount), and producing a structured 7-point directional signal via a multi-step LLM reasoning chain — all with SQLite caching to make iterative runs fast and cost-efficient.
 
 ---
 
-## What This Project Does
+## Solution Overview
 
-### Data Collection (Public Sources Only)
-- Scrapes **public** press releases from [GlobeNewswire](https://www.globenewswire.com)
-- Fetches **public** market data from [Yahoo Finance](https://finance.yahoo.com) via `yfinance`
-
-### Processing Pipeline
-1. **Build URL** — construct a GlobeNewswire search URL from configured filters
-2. **Scrape** — paginate through search results, collect article stubs
-3. **Fetch** — retrieve full article bodies (SQLite-cached to avoid re-fetching)
-4. **Extract** — LLM reads each press release and outputs structured facts (ticker, event type, deal size, etc.)
-5. **Enrich** — `yfinance` fetches pre-event market data anchored to T-1 (prev close, 52-week range, avg volume, market cap)
-6. **Verdict** — LLM combines extracted facts and market context to produce a 7-point signal
-7. **Output** — single annotated JSON file with all articles and their signal records
-
-### Signal Scale
 ```
-speculative_bearish → bearish → mildly_bearish → neutral → mildly_bullish → bullish → speculative_bullish
+Press Release (Text) + Market Data (yfinance) → Structured LLM Reasoning → 7-Point Signal
+```
+
+The pipeline produces a fully annotated JSON file per run. Each article record contains:
+- LLM-extracted structured facts (ticker, event type, deal size, offering price)
+- Pre-event market context (prev close, 52-week range, avg volume, dilution %, discount %)
+- Directional signal with confidence, supporting evidence, and reasoning
+- A reserved `evaluation` block for post-hoc accuracy scoring (Step 4)
+
+---
+
+## Signal Scale
+
+```
+speculative_bearish  →  bearish  →  mildly_bearish  →  neutral  →  mildly_bullish  →  bullish  →  speculative_bullish
 ```
 
 ---
 
-## Technical Stack
+## Architecture
 
-### Languages & Frameworks
-- **Python 3.11** — core language
-- **LangGraph** — agentic pipeline orchestration
-- **LangChain Core** — LLM abstractions
+### Pipeline Flow
 
-### APIs & Data Sources
-- **GlobeNewswire** — public press releases
-- **Yahoo Finance (`yfinance`)** — public market data
-- **QGenie / OpenRouter** — LLM providers (API key required, configured in `.env`)
+```mermaid
+flowchart TD
+    A([START]) --> B[build_url_node\nResolve date range\nBuild GlobeNewswire search URL]
+    B --> C[scrape_pages_node\nPaginate search results\nCollect article stubs]
+    C -->|no stubs| Z([END])
+    C --> D[fetch_bodies_node\nFetch full article bodies\nSQLite-cached]
+    D --> E[save_articles_node\nWrite raw articles JSON]
+    E --> F[run_signals_node\nLoop articles\nInvoke signal strategy per article]
+    F --> G[merge_output_node\nMerge signal records\nOverwrite export JSON]
+    G --> Z
 
-### Infrastructure
-- **SQLite** — local caching for article bodies and signal records
-- **BeautifulSoup4** — HTML parsing
-- **python-dotenv** — environment variable management
+    subgraph STRATEGY [Signal Strategy Subgraph — per article]
+        S1[extract_node\nLLM → structured facts\nticker, event type, deal size] -->|no ticker| S4[mark_skipped_node]
+        S1 --> S2[enrich_node\nyfinance market data\nanchored to T-1]
+        S2 --> S3[verdict_node\nLLM → 7-point signal\nconfidence + reasoning]
+        S3 --> S5[save_signal_node\nUpsert to SQLite]
+    end
+
+    F -->|cache miss| STRATEGY
+```
+
+### State Flow
+
+```mermaid
+flowchart LR
+    PS["PipelineState\n---\nrun_mode\ndate_range\nexchanges / languages / subjects\nbase_url\narticle_stubs\narticles\nexport_path\nsignal_records\nmerged_articles\nrun_summary"]
+
+    ASS["ArticleSignalState\n---\narticle dict\nextracted facts\nenriched market data\nsignal record\nskipped / skip_reason"]
+
+    PS -->|run_signals_node spawns| ASS
+    ASS -->|returns signal_record| PS
+```
 
 ---
 
-## Project Architecture
+## Project Structure
 
 ```
 release_evaluation_langgraph/
 │
-├── CONFIG.py                           ← all user settings (edit this to change anything)
+├── CONFIG.py                           ← single source of truth for all settings
 ├── run.py                              ← entry point
-├── graph.py                            ← main LangGraph StateGraph definition
-├── state.py                            ← PipelineState and ArticleSignalState TypedDicts
+├── graph.py                            ← main LangGraph StateGraph
+├── state.py                            ← PipelineState + ArticleSignalState TypedDicts
 │
 ├── nodes/                              ← one file per graph node
 │   ├── build_url.py
@@ -111,12 +102,12 @@ release_evaluation_langgraph/
 │   ├── __init__.py                     ← strategy registry
 │   └── default/
 │       ├── strategy.py                 ← DefaultSignalStrategy (LangGraph subgraph)
-│       ├── STRATEGY.md                 ← taxonomy, schema, and signal logic docs
+│       ├── STRATEGY.md                 ← taxonomy, schema, and signal decision rules
 │       ├── extractor.py                ← Step 1: LLM extraction
-│       ├── enricher.py                 ← Step 2: yfinance market data
+│       ├── enricher.py                 ← Step 2: yfinance market enrichment
 │       └── verdict.py                  ← Step 3: LLM verdict
 │
-├── utils/                              ← infrastructure (not strategy-specific)
+├── utils/                              ← infrastructure — not strategy-specific
 │   ├── url_builder.py
 │   ├── article_scraper.py
 │   ├── article_fetcher.py
@@ -126,41 +117,7 @@ release_evaluation_langgraph/
 │   └── utils.py
 │
 ├── filter_mapping.json                 ← maps human labels to GlobeNewswire URL codes
-└── export/                             ← output JSON files (created at runtime, gitignored)
-```
-
-### LangGraph Pipeline Flow
-
-```
-START
-  │
-  ▼
-build_url_node         Resolves date range, builds GlobeNewswire search URL
-  │
-  ▼
-scrape_pages_node      Paginates through results → article stubs
-  │
-  ├─[no stubs]──► END
-  │
-  ▼
-fetch_bodies_node      Fetches full article bodies (SQLite-cached)
-  │
-  ▼
-save_articles_node     Saves raw articles to export/
-  │
-  ▼
-run_signals_node       Loops over articles → calls signal strategy per article
-  │
-  ▼
-merge_output_node      Merges signal records into JSON, overwrites file
-  │
-  ▼
-END
-```
-
-Each article runs through a **signal strategy subgraph**:
-```
-extract_node → [no ticker? → skip] → enrich_node → verdict_node → save_signal_node
+└── export/                             ← output JSON files (runtime, gitignored)
 ```
 
 ---
@@ -168,130 +125,120 @@ extract_node → [no ticker? → skip] → enrich_node → verdict_node → save
 ## Getting Started
 
 ### Prerequisites
+
 - Python 3.11+
-- Git
-- Virtual environment (recommended)
-- API key for QGenie or OpenRouter
+- API key for [QGenie](https://qgenie.ai) or [OpenRouter](https://openrouter.ai)
 
 ### Installation
 
-1. **Clone the repository**
-   ```bash
-   git clone <repo-url>
-   cd release_evaluation_langgraph
-   ```
+```bash
+git clone <repo-url>
+cd release_evaluation_langgraph
 
-2. **Create virtual environment**
-   ```bash
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   ```
+python -m venv venv
+source venv/bin/activate   # Windows: venv\Scripts\activate
 
-3. **Install dependencies**
-   ```bash
-   pip install langgraph langchain-core requests beautifulsoup4 yfinance python-dotenv openai
-   pip install qgenie          # if using QGenie
-   ```
+pip install langgraph langchain-core requests beautifulsoup4 yfinance python-dotenv openai
+pip install qgenie          # if using QGenie
+```
 
-4. **Configure environment**
-   ```bash
-   cp .env.example .env
-   # Edit .env and fill in your API keys and model names
-   ```
+### Configuration
 
-5. **Edit CONFIG.py**
-   ```python
-   RUN_MODE        = "backtest"                       # or "live"
-   DATE_RANGE      = ("2026-04-01", "2026-04-20")    # for backtest
-   LLM_PROVIDER    = "qgenie"                         # or "openrouter"
-   ```
+```bash
+cp .env.example .env
+# Fill in QGENIE_API_KEY or OPENROUTER_API_KEY
+```
 
-6. **Run the pipeline**
-   ```bash
-   python run.py
-   ```
+Edit [CONFIG.py](CONFIG.py):
 
-### Output
-- **JSON file**: `export/articles_YYYY-MM-DD_HHMMSS_<mode>.json`
+```python
+RUN_MODE        = "backtest"                       # "live" | "backtest"
+DATE_RANGE      = ("2026-04-01", "2026-04-20")    # backtest only
+LLM_PROVIDER    = "qgenie"                         # "qgenie" | "openrouter"
+SIGNAL_STRATEGY = "default"
+```
+
+### Run
+
+```bash
+python run.py
+```
+
+Output: `export/articles_YYYY-MM-DD_HHMMSS_<mode>.json`
 
 ---
 
-## Adding a New Signal Strategy
+## Output Schema
 
-The main graph is strategy-agnostic. To add your own:
+```json
+{
+  "fetched_at":     "2026-04-20 14:30:22",
+  "total_articles": 42,
+  "url":            "https://www.globenewswire.com/en/search/...",
+  "signals_at":     "2026-04-20 16:45:30",
+  "strategy":       "default",
+  "articles": [
+    {
+      "title":          "...",
+      "published_date": "April 20, 2026 16:05 ET",
+      "source":         "...",
+      "link":           "...",
+      "body":           "...",
+      "extracted": {
+        "ticker":              "TRVI",
+        "event_category":      "dilutive_equity",
+        "deal_size_usd":       5000000,
+        "offering_price_usd":  1.20
+      },
+      "enriched": {
+        "prev_close":             1.45,
+        "offering_discount_pct":  17.2,
+        "dilution_pct":           8.3,
+        "deal_pct_market_cap":    9.1
+      },
+      "signal": {
+        "signal":     "bearish",
+        "confidence": "high",
+        "goods":      [],
+        "bads":       ["17% discount to prev close", "8.3% dilution"],
+        "reasoning":  "..."
+      },
+      "evaluation": null
+    }
+  ]
+}
+```
+
+---
+
+## Adding a Signal Strategy
+
+The main graph is strategy-agnostic. To add a custom strategy:
 
 1. Create `signal_strategies/my_strategy/strategy.py` implementing `BaseSignalStrategy`
-2. Create `signal_strategies/my_strategy/STRATEGY.md` documenting your logic
-3. Register it in `signal_strategies/__init__.py`
+2. Create `signal_strategies/my_strategy/STRATEGY.md` documenting the logic
+3. Register in `signal_strategies/__init__.py`
 4. Set `SIGNAL_STRATEGY = "my_strategy"` in `CONFIG.py`
 
-Zero changes to `graph.py`, `nodes/`, or `state.py`.
+No changes to `graph.py`, `nodes/`, or `state.py` required.
 
 ---
 
-## Legal & Ethical Considerations
+## Roadmap
 
-### Data Sources
-- All data is **publicly available**
-- No proprietary or confidential information
-- Respects rate limits and public API terms
-
-### Usage
-- **Educational purposes only**
-- Not financial advice
-- No commercial use
-- Personal learning project
-
-### Compliance
-- No CCI (Confidential Company Information)
-- No PII (Personally Identifiable Information)
-- No API keys or credentials in code (all in `.env`, gitignored)
-- No internal company systems, endpoints, or infrastructure references
-
----
-
-## What I Learned
-
-### Technical Skills
-- Building multi-step LLM agentic pipelines with LangGraph
-- Structuring a strategy pattern for pluggable LLM logic
-- Implementing SQLite caching for both HTTP responses and LLM outputs
-- Avoiding look-ahead bias when enriching with market data
-- Designing JSON output schemas for downstream evaluation
-
-### Domain Knowledge
-- Understanding press release event categories (dilutive equity, partnerships, earnings, etc.)
-- How offering discounts and dilution percentages relate to short-term price movement
-- Pre-event vs. post-event data boundaries in signal generation
-
-### Best Practices
-- Separating infrastructure (`utils/`) from strategy-specific logic (`signal_strategies/`)
-- Keeping all configuration in one place (`CONFIG.py`)
-- Using environment variables for credentials — never in code
-- Documenting signal taxonomy and decision rules in `STRATEGY.md`
-
----
-
-## Future Enhancements (Learning Goals)
-
-- [ ] Step 4: Evaluator — fetch T+1/T+2/T+5 closes, score signal accuracy
-- [ ] Parallel article processing for faster runs
-- [ ] Additional signal strategies (earnings, M&A, partnerships)
-- [ ] Unit tests with pytest
+- [ ] **Step 4 — Evaluator**: fetch T+1/T+2/T+5 closes, score signal accuracy, populate `evaluation` block
+- [ ] Parallel article processing
+- [ ] Additional strategies (earnings, M&A, partnerships)
 - [ ] REST API wrapper (FastAPI)
-- [ ] Visualization of signal distribution and accuracy
+- [ ] Signal distribution and accuracy visualizations
 
 ---
 
-## Important Notes
+## Data Sources
 
-1. **Not Financial Advice** — this project is for learning LLM concepts and data pipeline design
-2. **Public Data Only** — all data sources are publicly available
-3. **Educational Purpose** — built in free time for skill development
-4. **No Guarantees** — signals are experimental outputs of an LLM prompt, not validated predictions
-5. **Personal Project** — not affiliated with any organization
+| Source | Data | Access |
+|--------|------|--------|
+| [GlobeNewswire](https://www.globenewswire.com) | Press releases | Public |
+| [Yahoo Finance](https://finance.yahoo.com) | Market data (price, volume, shares) | Public (`yfinance`) |
 
----
-
-**Status**: Active Learning Project  
-**Purpose**: Educational — LLM orchestration, LangGraph, agentic pipelines, financial data analysis
+All credentials are loaded from `.env` — never hardcoded.
