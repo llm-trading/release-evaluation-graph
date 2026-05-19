@@ -1,0 +1,8 @@
+- We can make it so much fast by fetching things in parallel, where we just put all things parallely in the DB and later on prepare the json from the DB
+
+Bug:
+- sometimes skip is happening for completely different reason, I guess, please debug:
+
+link: https://www.globenewswire.com/news-release/2026/02/28/3246862/0/en/yy-group-announces-us-20-million-at-the-market-offering-facility.html
+
+
